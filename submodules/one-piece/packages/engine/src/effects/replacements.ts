@@ -17,7 +17,11 @@ import {
 import type { MatchSeat, MatchState } from "../types.ts";
 import { isRestPreventedByPermanentEffect } from "./permanent.ts";
 import { evaluateConditions } from "./conditions.ts";
-import { candidatePoolForTarget, matchesTargetFilter } from "./targeting.ts";
+import {
+  candidatePoolForTarget,
+  matchesTargetFilter,
+  withBattleCounterPower,
+} from "./targeting.ts";
 
 export interface KoReplacementCandidate {
   sourceInstanceId: string;
@@ -202,6 +206,37 @@ function replacementActionIsAvailable(
 }
 
 export function findRemovalReplacements(
+  state: MatchState,
+  targetId: string,
+  effectController: MatchSeat,
+  koCause: "battle" | "effect",
+  replacedEvents: ReadonlySet<ReplacementEffect["replacedEvent"]>,
+  effectSourceInstanceId?: string,
+): KoReplacementCandidate[] {
+  // OP Practice fork fix 12 (user-approved 2026-12-06): power filters see Counter Step power.
+  if (koCause === "battle" && state.battle?.targetId === targetId) {
+    return withBattleCounterPower(() =>
+      findRemovalReplacementsUnscoped(
+        state,
+        targetId,
+        effectController,
+        koCause,
+        replacedEvents,
+        effectSourceInstanceId,
+      ),
+    );
+  }
+  return findRemovalReplacementsUnscoped(
+    state,
+    targetId,
+    effectController,
+    koCause,
+    replacedEvents,
+    effectSourceInstanceId,
+  );
+}
+
+function findRemovalReplacementsUnscoped(
   state: MatchState,
   targetId: string,
   effectController: MatchSeat,

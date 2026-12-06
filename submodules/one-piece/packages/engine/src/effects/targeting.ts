@@ -24,6 +24,20 @@ function hasPrintedText(text: string | undefined): boolean {
   return Boolean(normalized && normalized.toUpperCase() !== "NULL");
 }
 
+// OP Practice fork fix 12 (user-approved 2026-12-06), see FORK-CHANGES.md: while a battle K.O.
+// replacement lookup runs, the battle's defender counts its Counter Step power (battle.counterTotal).
+let battleCounterPowerScope = false;
+
+export function withBattleCounterPower<T>(run: () => T): T {
+  const previous = battleCounterPowerScope;
+  battleCounterPowerScope = true;
+  try {
+    return run();
+  } finally {
+    battleCounterPowerScope = previous;
+  }
+}
+
 export function matchesTargetFilter(
   state: MatchState,
   sourceInstanceId: string | null,
@@ -84,7 +98,10 @@ export function matchesTargetFilter(
       // while current-power modifiers (given DON!!, +/- power) do not.
       const value =
         filter.filter === "power"
-          ? getCardPower(state, candidateId)
+          ? getCardPower(state, candidateId) +
+            (battleCounterPowerScope && state.battle?.targetId === candidateId
+              ? state.battle.counterTotal
+              : 0)
           : (observed?.basePower ?? getSetBasePower(state, candidateId) ?? basePower(card));
       switch (filter.comparison) {
         case "eq":
